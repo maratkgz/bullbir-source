@@ -98,8 +98,8 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true)
 
   useEffect(() => {
-    // Long enough for the logo to assemble and the ring to close (see SplashLogo).
-    const id = setTimeout(() => setShowSplash(false), 2000)
+    // Long enough for two heartbeats of the ECG splash (see SplashLogo).
+    const id = setTimeout(() => setShowSplash(false), 1800)
     return () => clearTimeout(id)
   }, [])
 
