@@ -304,48 +304,40 @@ export default function Habits() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.06 }}
                 >
-                  <div className="habits-card-left">
+                  {/* Row 1: icon · full-width title · big check. Row 2: streak + marks · quiet edit/delete. */}
+                  <div className="habits-card-top">
                     <span
                       className="habits-card-icon"
                       style={{ background: habit.color + '22', color: habit.color }}
                     >{habit.emoji}</span>
-                    <div>
-                      <div className="habits-card-name">{habit.title}<HabitMarks habit={habit} /></div>
-                      <div className="habits-card-meta">
-                        {streak > 0 ? (
-                          <span style={{ color: 'var(--accent)', fontWeight: 700 }}><Icon icon={Flame} size="1em" /> {streak} {t('habits.daysStreak')}</span>
-                        ) : (
-                          <span className="text-muted" style={{ fontSize: 'var(--text-xs)' }}>{t('habits.noStreak')}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="habits-card-right">
-                    <button
-                      className="btn btn-icon btn-ghost"
-                      style={{ color: 'var(--text-muted)' }}
-                      onClick={() => openEdit(habit)}
-                      aria-label={t('habits.edit')}
-                    >
-                      <Icon icon={Pencil} size={16} />
-                    </button>
-                    <button
-                      className="btn btn-icon btn-ghost"
-                      style={{ color: 'var(--error)' }}
-                      onClick={() => setConfirmDel(habit)}
-                      aria-label={t('habits.delete')}
-                    >
-                      <Icon icon={Trash2} size={16} />
-                    </button>
+                    <div className="habits-card-name">{habit.title}</div>
                     <button
                       className={`habits-check-btn${doneToday ? ' done' : ''}`}
-                      style={doneToday ? { background: habit.color, borderColor: habit.color } : {}}
+                      style={doneToday ? { background: habit.color, borderColor: habit.color, color: '#fff' } : {}}
                       onClick={() => toggleDay(habit, today)}
                       aria-label={t('habits.markToday')}
                       aria-pressed={doneToday}
                     >
                       <Icon icon={Check} size={18} />
                     </button>
+                  </div>
+                  <div className="habits-card-bottom">
+                    <div className="habits-card-meta">
+                      {streak > 0 ? (
+                        <span style={{ color: 'var(--accent)', fontWeight: 700 }}><Icon icon={Flame} size="1em" /> {streak} {t('habits.daysStreak')}</span>
+                      ) : (
+                        <span className="text-muted">{t('habits.noStreak')}</span>
+                      )}
+                      <HabitMarks habit={habit} />
+                    </div>
+                    <div className="habits-card-actions">
+                      <button className="habits-card-action" onClick={() => openEdit(habit)} aria-label={t('habits.edit')}>
+                        <Icon icon={Pencil} size={16} />
+                      </button>
+                      <button className="habits-card-action danger" onClick={() => setConfirmDel(habit)} aria-label={t('habits.delete')}>
+                        <Icon icon={Trash2} size={16} />
+                      </button>
+                    </div>
                   </div>
                 </motion.div>
               )

@@ -20,7 +20,9 @@ body {
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  /* clip (not hidden): hidden made <body> a scroll container next to html's clip, which broke
+     position: sticky — the top bar stopped sticking and content slid under the iPhone status bar. */
+  overflow-x: clip;
 }
 
 #root { min-height: 100vh; min-height: 100dvh; isolation: isolate; }
