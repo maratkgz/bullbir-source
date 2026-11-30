@@ -98,7 +98,8 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true)
 
   useEffect(() => {
-    const id = setTimeout(() => setShowSplash(false), 1600)
+    // Long enough for the logo to assemble and the ring to close (see SplashLogo).
+    const id = setTimeout(() => setShowSplash(false), 2000)
     return () => clearTimeout(id)
   }, [])
 
