@@ -51,6 +51,16 @@ const common = z.object({
   OAUTH_REDIRECT_BASE: z.string().optional(),
   /** Server-side secret mixed into HMACs of one-time codes. Base64, ≥ 32 random bytes. */
   AUTH_PEPPER: base64Bytes(MIN_PEPPER_BYTES),
+  /**
+   * Web Push (optional). VAPID key pair from `node scripts/gen-vapid.mjs`, subject mailto: or
+   * https URL. Checked in server/push/config.ts: absent or malformed → push routes answer 503
+   * `push/not-configured`; the rest of the server is unaffected.
+   */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+  /** Bearer secret (≥ 32 chars) the scheduler sends to `push/dispatch`. Optional, same rule. */
+  CRON_SECRET: z.string().optional(),
 })
 
 // Firebase "modified scrypt" parameters (Console → Authentication → Users → ⋮ → Password hash

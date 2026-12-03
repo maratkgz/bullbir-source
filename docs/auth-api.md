@@ -68,3 +68,32 @@ Stored server-side only as SHA-256. Expires after 7 days without activity, 30 da
 account is disabled or its password changes.
 A new token is issued on every login. Firebase Auth on the client is only a bridge
 (`inMemoryPersistence`): after reload the client calls `firebase-token` again.
+
+## Push notifications and calendar feed
+
+Server-only collections (admin SDK; clients never read them, no rules): `push_subscriptions/{sha256(endpoint)}`
+`{uid, endpoint, keys:{p256dh, auth}, tz, ua, createdAt, lastOkAt}`, `notify_prefs/{uid}`
+`{reminders, morning:{on,time}, evening:{on,time}, weekly:{on,time}, tz, lang?, updatedAt}`,
+`push_sent/{uid}_{key}` dedupe markers `{uid, key, sentAt, expiresAt}` (configure a Firestore TTL
+policy on `expiresAt`; +7 days), `calendar_tokens/{token}` `{uid, createdAt}`.
+
+Optional env: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` or `https:`), from
+`node scripts/gen-vapid.mjs`; `CRON_SECRET` (≥ 32 chars). Absent or malformed → the push routes
+marked * answer `503 {"code":"push/not-configured","error":{"code":"push/not-configured",…}}`;
+everything else keeps working.
+
+| Method & path | Body | Success | Notes |
+|---|---|---|---|
+| `GET push/key` * | – | `200 {"publicKey"}` | No session. |
+| `POST push/subscribe` * | `{subscription:{endpoint, keys:{p256dh, auth}, expirationTime?}, tz?}` (session) | `201 {"ok":true}` | `subscription.toJSON()` as is. Endpoint must be https on a known push service (FCM, Apple, Mozilla, WNS) — `validation_failed` otherwise. ≤ 5 per user (oldest dropped). Re-subscribing an endpoint moves it to the caller. |
+| `POST push/unsubscribe` | `{endpoint}` (session) | `204` | Only the caller's own subscription is removed. |
+| `GET push/prefs` | – (session) | `200 {"prefs":{reminders, morning, evening, weekly, tz, lang?}}` | Defaults: reminders on, morning 08:00, evening 21:00, weekly (Sunday) 19:00, tz `Asia/Bishkek`. |
+| `POST push/prefs` | any subset of `{reminders: bool, morning|evening|weekly: {on: bool, time: "HH:MM"}, tz: IANA, lang: "ru"|"kg"|"en"}` (session) | `200 {"prefs"}` (merged) | `validation_failed` for bad time / unknown zone. |
+| `POST push/test` * | – (session) | `200 {"sent","failed","removed","subscriptions"}` | Sends "BullBir: уведомления работают" (in the user's language) to all the user's devices. 5 / 10 min per user, 10 / 10 min per IP. |
+| `GET push/dispatch` * | – | `200 {"users","notifications","sent","failed","removed","errors","skippedUsers"}` | Cron, every 5 min. `Authorization: Bearer <CRON_SECRET>` (constant-time); wrong/missing → `401`. No session, no Origin (GET). Sends what fell due in (now − 5 min, now] in each user's zone: reminders (`/app/reminders`), morning tasks (`/app/dashboard`), evening habits if any is open (`/app/habits`), Sunday weekly review (`/app/review`). Each key once (`push_sent`); 404/410 subscriptions deleted; one failure never stops the batch; up to 25 s. HEAD not allowed. |
+| `POST push/dispatch` * | – | same | Same, but goes through the Origin check: the scheduler must also send `Origin: <app origin>` (QStash: `Upstash-Forward-Origin`). |
+| `POST calendar/token` | – (session) | `200 {"url","webcal"}` | Existing feed link or a new one. |
+| `POST calendar/token/reset` | – (session) | `200 {"url","webcal"}` | Deletes all old tokens (old links stop working) and issues a new one. |
+| `GET calendar/feed?token=…` | – | `200 text/calendar; charset=utf-8` | No session/Origin (calendar apps fetch it). Unknown or malformed token → `404`. Tasks with a deadline (all-day, "✓ " when done, skipped left out), reminders (15 min at date+time in the user's zone with an alarm; all-day without a time), events. Window −30…+365 days, ≤ 1000 items, stable UIDs `<type>-<docId>@bullbir.com`. `Cache-Control: private, max-age=300`. 300 / 10 min per IP, 30 / 10 min per token. The token is never logged. |
+
+Push payload to the service worker: `{"title","body","url","tag"}` (JSON, TTL 1 h, urgency normal).

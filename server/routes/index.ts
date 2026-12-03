@@ -8,6 +8,8 @@ import { oauthCallback, oauthStart } from './oauth.js'
 import { accountRoutes } from './account.js'
 import { securityEvents } from './events.js'
 import { clientErrors } from './clientErrors.js'
+import { pushRoutes } from './push.js'
+import { calendarRoutes } from './calendar.js'
 
 export const routes: readonly Route[] = [
   health,
@@ -27,4 +29,6 @@ export const routes: readonly Route[] = [
   ...accountRoutes,
   securityEvents,
   clientErrors,
+  ...pushRoutes,
+  ...calendarRoutes,
 ]
