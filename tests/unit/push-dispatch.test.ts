@@ -98,7 +98,10 @@ describe('dispatch', () => {
 
   function fakeStore(over: Partial<DispatchStore> = {}) {
     const claimed = new Set<string>()
+    let lastRunAt: number | null = null
     const store: DispatchStore = {
+      getLastRunAt: async () => lastRunAt,
+      setLastRunAt: async (at) => { lastRunAt = at },
       listAllSubscriptions: async () => [
         { id: 's1', uid: 'u1', endpoint: 'https://fcm.googleapis.com/1', keys: { p256dh: 'p', auth: 'a' }, tz: 'Asia/Bishkek', createdAt: 1 },
         { id: 's2', uid: 'u1', endpoint: 'https://fcm.googleapis.com/2', keys: { p256dh: 'p', auth: 'a' }, tz: 'Asia/Bishkek', createdAt: 2 },
@@ -143,6 +146,27 @@ describe('dispatch', () => {
     expect(payloads.sort()).toEqual(['s1:morning', 's1:rem-r1', 's2:morning', 's2:rem-r1'])
     const again = await dispatch(NOW, CONFIG, { store, send, deadline: Number.POSITIVE_INFINITY })
     expect(again).toMatchObject({ notifications: 0, sent: 0 })
+  })
+
+  it('catches up after a late or skipped scheduler run (GitHub cron drifts)', async () => {
+    // Last run 07:40 Bishkek; the next one only at 08:20. The 08:00 reminder + morning must still go.
+    const store = fakeStore({ getLastRunAt: async () => Date.parse('2026-12-03T01:40:00Z') })
+    const tags: string[] = []
+    const send: Sender = async (_t, p) => { tags.push(p.tag); return 'ok' }
+    const later = Date.parse('2026-12-03T02:20:00Z')
+    const res = await dispatch(later, CONFIG, { store, send, deadline: Number.POSITIVE_INFINITY })
+    expect(res.notifications).toBe(2)
+    expect([...new Set(tags)].sort()).toEqual(['morning', 'rem-r1'])
+  })
+
+  it('never looks back more than an hour, and moves the mark only after a full run', async () => {
+    const set = vi.fn(async () => {})
+    const store = fakeStore({ getLastRunAt: async () => Date.parse('2026-12-02T00:00:00Z'), setLastRunAt: set })
+    const send: Sender = async () => 'ok'
+    // 2 h after 08:00 Bishkek: the 08:00 items are older than the 1 h catch-up limit.
+    const res = await dispatch(Date.parse('2026-12-03T04:00:00Z'), CONFIG, { store, send, deadline: Number.POSITIVE_INFINITY })
+    expect(res.notifications).toBe(0)
+    expect(set).toHaveBeenCalledTimes(1)
   })
 
   it('one user failing does not stop the batch', async () => {

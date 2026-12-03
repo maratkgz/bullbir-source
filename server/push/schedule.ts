@@ -38,6 +38,19 @@ export function windowEndingAt(now: number): Window {
   return { from: now - DISPATCH_WINDOW_MS, to: now }
 }
 
+/** A late or skipped scheduler run is caught up, but never further back than this. */
+export const MAX_CATCH_UP_MS = 60 * MINUTE_MS
+
+/**
+ * Window for a run: from the previous run (so a late/skipped cron loses nothing) up to now,
+ * at least the normal 5 minutes and at most an hour back. Dedupe keys stop double sends.
+ */
+export function catchUpWindow(now: number, lastRunAt: number | null): Window {
+  const normal = now - DISPATCH_WINDOW_MS
+  const from = lastRunAt == null || !Number.isFinite(lastRunAt) ? normal : Math.min(lastRunAt, normal)
+  return { from: Math.max(from, now - MAX_CATCH_UP_MS), to: now }
+}
+
 const inWindow = (t: number, w: Window) => t > w.from && t <= w.to
 
 /**

@@ -1,0 +1,33 @@
+# Wakes the BullBir server every 5 minutes so it sends due push notifications
+# (reminders, morning tasks, evening habits, Sunday review). GitHub may start runs late or skip
+# some; the server catches up on anything from the last hour, and dedupe stops double sends.
+name: Push dispatch
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: push-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call /api/auth/push/dispatch
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            https://bullbir.com/api/auth/push/dispatch)
+          echo "HTTP ${code}"
+          cat body.json; echo
+          # 503 = push keys not set in Vercel yet: not an error for the schedule.
+          if [ "$code" = "200" ] || [ "$code" = "503" ]; then exit 0; fi
+          exit 1

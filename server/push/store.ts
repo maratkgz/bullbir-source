@@ -13,7 +13,21 @@ export const COLLECTIONS = {
   prefs: 'notify_prefs',
   sent: 'push_sent',
   calendarTokens: 'calendar_tokens',
+  meta: 'push_meta',
 } as const
+
+const DISPATCH_META_DOC = 'dispatch'
+
+/** When the previous dispatch run started (ms), or null before the first run. */
+export async function getLastRunAt(): Promise<number | null> {
+  const snap = await db().collection(COLLECTIONS.meta).doc(DISPATCH_META_DOC).get()
+  const value = snap.data()?.lastRunAt
+  return value instanceof Timestamp ? value.toMillis() : null
+}
+
+export async function setLastRunAt(at: number): Promise<void> {
+  await db().collection(COLLECTIONS.meta).doc(DISPATCH_META_DOC).set({ lastRunAt: Timestamp.fromMillis(at) })
+}
 
 export const MAX_SUBSCRIPTIONS_PER_USER = 5
 const MAX_DOCS_READ = 2000

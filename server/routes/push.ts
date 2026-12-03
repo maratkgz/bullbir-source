@@ -166,6 +166,8 @@ const firestoreStore: DispatchStore = {
   claimSent: store.claimSent,
   deleteSubscription: store.deleteSubscription,
   markSubscriptionOk: store.markSubscriptionOk,
+  getLastRunAt: store.getLastRunAt,
+  setLastRunAt: store.setLastRunAt,
 }
 
 async function dispatchHandler(ctx: RequestContext): Promise<RouteResult> {

@@ -4,8 +4,8 @@ import { log } from '../log.js'
 import type { PushConfig } from './config.js'
 import { toLang, type Lang } from './messages.js'
 import {
-  dueReminders, dueSlots, eveningDue, morningDue, weeklyDue, windowDates, windowEndingAt,
-  type Due, type HabitDoc, type NotifyPrefs, type ReminderDoc, type TaskDoc,
+  catchUpWindow, dueReminders, dueSlots, eveningDue, morningDue, weeklyDue, windowDates,
+  type Due, type HabitDoc, type NotifyPrefs, type ReminderDoc, type TaskDoc, type Window,
 } from './schedule.js'
 import { addCounts, emptyCounts, mapLimited, sendToAll, type Counts, type Sender, type Target } from './send.js'
 import type { FeedTask } from './ics.js'
@@ -24,6 +24,9 @@ export type DispatchStore = {
   claimSent(uid: string, key: string, now: number): Promise<boolean>
   deleteSubscription(id: string): Promise<void>
   markSubscriptionOk(id: string): Promise<void>
+  /** Start time of the previous run, so a late/skipped cron run is caught up. */
+  getLastRunAt(): Promise<number | null>
+  setLastRunAt(at: number): Promise<void>
 }
 
 export type DispatchResult = Counts & { users: number; notifications: number; errors: number; skippedUsers: number }
@@ -46,8 +49,7 @@ export function groupByUser(subs: readonly (Target & { uid: string; tz: string; 
 }
 
 /** Everything due for one user (loads only the data the due slots need). */
-async function dueFor(job: UserJob, prefs: NotifyPrefs, now: number, store: DispatchStore): Promise<Due[]> {
-  const w = windowEndingAt(now)
+async function dueFor(job: UserJob, prefs: NotifyPrefs, w: Window, store: DispatchStore): Promise<Due[]> {
   const slots = dueSlots(prefs, w)
   if (!prefs.reminders && !slots.morning && !slots.evening && !slots.weekly) return []
   const reminders = prefs.reminders ? await store.remindersOn(job.uid, windowDates(prefs.tz, w)) : []
@@ -78,6 +80,7 @@ export async function dispatch(
   deps: { store: DispatchStore; send: Sender; deadline: number },
 ): Promise<DispatchResult> {
   const { store } = deps
+  const window = catchUpWindow(now, await store.getLastRunAt())
   const jobs = groupByUser(await store.listAllSubscriptions())
   const stored = await store.getPrefsMany(jobs.map((j) => j.uid))
   let notifications = 0
@@ -87,7 +90,7 @@ export async function dispatch(
     try {
       const prefs = store.prefsFor(job.uid, job.tz, stored.get(job.uid))
       let counts = emptyCounts()
-      for (const due of await dueFor(job, prefs, now, store)) {
+      for (const due of await dueFor(job, prefs, window, store)) {
         if (!(await store.claimSent(job.uid, due.key, now))) continue
         notifications++
         counts = addCounts(counts, await sendToAll(job.targets, due.payload, config, {
@@ -104,6 +107,8 @@ export async function dispatch(
     }
   }, deps.deadline)
 
+  // Only a complete run moves the mark; if users were skipped (deadline), the next run retries them.
+  if (skipped === 0) await store.setLastRunAt(now)
   const totals = results.reduce(addCounts, emptyCounts())
   return { ...totals, users: jobs.length, notifications, errors, skippedUsers: skipped }
 }
