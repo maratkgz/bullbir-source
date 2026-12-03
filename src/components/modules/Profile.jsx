@@ -18,6 +18,8 @@ import { cleanupOrphans } from './mandala/orphanCleanup'
 import EmailCard from './profile/EmailCard'
 import DevicesCard from './profile/DevicesCard'
 import SecurityActivityCard from './profile/SecurityActivityCard'
+import NotificationsCard from './profile/NotificationsCard'
+import CalendarSyncCard from './profile/CalendarSyncCard'
 
 // Lets the "sign in again" toast be read before the hard redirect to /login.
 const REAUTH_LOGOUT_DELAY_MS = 2000
@@ -150,10 +152,6 @@ export default function Profile() {
 
   const [fontSize, setFontSize] = useLocalStorage('bb_fontSize', 'md')
   const [startScreen, setStartScreen] = useLocalStorage('bb_startScreen', '/app/dashboard')
-  const [notif, setNotif] = useLocalStorage('bb_notif', {
-    master: true, tasks: true, digest: true, shifts: true, achievements: true, weekly: true, email: false,
-    quietEnabled: false, quietFrom: '22:00', quietTo: '08:00',
-  })
   const [isPublic, setIsPublic] = useLocalStorage('bb_public', false)
   const [pubVis, setPubVis] = useLocalStorage('bb_pubVis', { avatar: true, level: true, badges: true, streaks: false })
 
@@ -551,34 +549,8 @@ export default function Profile() {
 
           {/* ── Notifications ── */}
           {tab === 'notifications' && <>
-            <div className="card prof-card-inner">
-              <TRow label={t('profile.notif.master')} sub={t('profile.notif.masterSub')} on={notif.master} onChange={v => setNotif(p => ({ ...p, master: v }))} />
-            </div>
-
-            <div className="card prof-card-inner" style={{ opacity: notif.master ? 1 : 0.45, pointerEvents: notif.master ? 'auto' : 'none' }}>
-              <span className="prof-card-title">{t('profile.notif.types')}</span>
-              {[['tasks','profile.notif.tasks'],['digest','profile.notif.digest'],['shifts','profile.notif.shifts'],['achievements','profile.notif.achievements'],['weekly','profile.notif.weekly'],['email','profile.notif.email']].map(([k, lk]) => (
-                <TRow key={k} label={t(lk)} on={notif[k]} onChange={v => setNotif(p => ({ ...p, [k]: v }))} />
-              ))}
-            </div>
-
-            <div className="card prof-card-inner">
-              <TRow label={t('profile.notif.quiet')} sub={t('profile.notif.quietSub')} on={notif.quietEnabled} onChange={v => setNotif(p => ({ ...p, quietEnabled: v }))} />
-              <AnimatePresence>
-                {notif.quietEnabled && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
-                    <div className="prof-quiet-row">
-                      <label className="prof-quiet-label">{t('profile.notif.from')}
-                        <input type="time" className="input" style={{ width: 'auto', marginTop: 6 }} value={notif.quietFrom} onChange={e => setNotif(p => ({ ...p, quietFrom: e.target.value }))} />
-                      </label>
-                      <label className="prof-quiet-label">{t('profile.notif.to')}
-                        <input type="time" className="input" style={{ width: 'auto', marginTop: 6 }} value={notif.quietTo} onChange={e => setNotif(p => ({ ...p, quietTo: e.target.value }))} />
-                      </label>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <NotificationsCard />
+            <CalendarSyncCard />
           </>}
 
           {/* ── Public Profile ── */}

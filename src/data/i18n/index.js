@@ -7,9 +7,10 @@ import goals from './goals'
 import dashboard from './dashboard'
 import profile from './profile'
 import misc from './misc'
+import notify from './notify'
 
 // misc goes first: later packs win on a shared key, so a feature pack can override its fallbacks.
-export const FEATURE_PACKS = [misc, mandala, plan, today, coach, goals, dashboard, profile]
+export const FEATURE_PACKS = [misc, mandala, plan, today, coach, goals, dashboard, profile, notify]
 
 /** Returns new dictionaries: base strings plus every pack (packs never override base keys). */
 export function mergePacks(base, packs) {

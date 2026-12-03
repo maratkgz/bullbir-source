@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.png', 'favicon.ico', 'apple-touch-icon.png', 'offline.html'],
+      includeAssets: ['logo.png', 'favicon.ico', 'apple-touch-icon.png', 'offline.html', 'push-sw.js'],
       manifest: {
         name: 'BullBir',
         short_name: 'BullBir',
@@ -94,6 +94,8 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
+        // Web Push `push` / `notificationclick` handlers (public/push-sw.js) run inside the generated SW.
+        importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         // /api/* must reach the server (e.g. OAuth callbacks), never the cached app shell.
         navigateFallbackDenylist: [/^\/offline\.html$/, /^\/api\//],
