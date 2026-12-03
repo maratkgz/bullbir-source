@@ -32,6 +32,8 @@ export type RouteResult = {
   body: unknown
   /** Use an array for repeated headers such as Set-Cookie. */
   headers?: HeaderMap
+  /** Send this text as-is instead of JSON `body` (the iCalendar feed sets its own Content-Type). */
+  text?: string
 }
 
 export type Route = {
@@ -106,9 +108,18 @@ function relativePath(url: string | undefined): string {
 }
 
 /** Sends unless the response is already on its way; a broken socket must not crash the function. */
-function safeSend(res: ApiResponse, status: number, body: unknown, headers: HeaderMap, requestId: string): void {
+function safeSend(res: ApiResponse, status: number, body: unknown, headers: HeaderMap, requestId: string, text?: string): void {
   if (res.headersSent || res.writableEnded) return
   try {
+    if (text !== undefined) {
+      // Raw text (iCalendar feed). Route headers (Content-Type, Cache-Control) override the defaults.
+      res.statusCode = status
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      for (const [k, v] of Object.entries(headers)) res.setHeader(k, v)
+      res.end(text)
+      return
+    }
     if (status >= 300 && status < 400) {
       // Redirects (OAuth): headers only, no JSON body.
       res.statusCode = status
@@ -178,7 +189,7 @@ export function createHandler(
         match.route.timeoutMs ?? timeoutMs,
       )
       status = result.status ?? 200
-      safeSend(res, status, result.body, { ...result.headers, 'X-Request-Id': requestId }, requestId)
+      safeSend(res, status, result.body, { ...result.headers, 'X-Request-Id': requestId }, requestId, result.text)
     } catch (err) {
       const safe = isAppError(err) ? err : new AppError('internal', 'Internal error')
       status = safe.status
